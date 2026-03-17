@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sentinel-service
+  namespace: civic-pulse
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: sentinel
+  template:
+    metadata:
+      labels:
+        app: sentinel
+    spec:
+      containers:
+      - name: sentinel
+        image: civic-pulse/sentinel:latest
+        ports:
+        - containerPort: 8001
+        env:
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "civic-kafka:9092"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sentinel-service
+  namespace: civic-pulse
+spec:
+  selector:
+    app: sentinel
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 8001

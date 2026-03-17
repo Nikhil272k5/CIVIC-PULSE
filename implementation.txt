@@ -1,0 +1,908 @@
+================================================================================
+                    CIVIC PULSE - COMPLETE IMPLEMENTATION GUIDE
+                    V2X Behavioral Intelligence Platform
+================================================================================
+
+================================================================================
+1. PROJECT OVERVIEW
+================================================================================
+
+CIVIC PULSE is a smart city platform that transforms awareness campaigns into 
+measurable V2X (Vehicle-to-Everything) integrated behavioral change cycles.
+
+Key Purpose:
+- Analyze transit feedback in multiple languages using AI/NLP
+- Track driver behavior and generate empathy scores
+- Integrate V2X nudges for real-time driver coaching
+- Gamify compliance through QR-based feedback collection
+- Provide economic impact analytics and ROI measurement
+
+Tech Stack:
+- Frontend: React 18 + Vite + TailwindCSS + Recharts
+- Backend: FastAPI (Python 3.9+) Microservices
+- AI/ML: XLM-RoBERTa (multilingual transformer), PyTorch, HuggingFace
+- Infra: Docker, PostgreSQL, Redis, Kafka/Redpanda
+- Maps: Leaflet.js, BMTC GTFS data
+
+================================================================================
+2. SYSTEM ARCHITECTURE
+================================================================================
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              FRONTEND (Port 5173)                           │
+│                         React + Vite + TailwindCSS                          │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                      │
+                                      ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                            BACKEND MICROSERVICES                            │
+├────────────────┬────────────────┬────────────────┬─────────────────────────┤
+│ Sentinel AI    │ QR Service     │ Driver Score   │ Beacon Nudge           │
+│ (Port 8001)    │ (Port 8002)    │ (Port 8003)    │ (Port 8004)            │
+└────────────────┴────────────────┴────────────────┴─────────────────────────┘
+                                      │
+                                      ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           INFRASTRUCTURE LAYER                              │
+├────────────────────────┬────────────────────────┬──────────────────────────┤
+│      PostgreSQL        │        Redis           │   Kafka/Redpanda        │
+│   (Message Storage)    │   (Cache/Sessions)     │   (Event Streaming)     │
+└────────────────────────┴────────────────────────┴──────────────────────────┘
+
+================================================================================
+3. FRONTEND FEATURES & PAGES
+================================================================================
+
+------------------------------------------------------------------------------
+3.1 LOGIN PAGE (LoginPage.jsx)
+------------------------------------------------------------------------------
+Location: frontend/src/pages/LoginPage.jsx
+Size: 10,353 bytes
+
+Features:
+- User authentication with username/password
+- JWT token generation and storage
+- Admin login (admin/admin for demo)
+- Protected route redirection
+- Modern dark-themed UI with gradient backgrounds
+
+How it works:
+1. User enters credentials
+2. Frontend validates input
+3. Token stored in localStorage
+4. Redirects to Sentinel Dashboard
+
+------------------------------------------------------------------------------
+3.2 SENTINEL DASHBOARD (SentinelDashboard.jsx)
+------------------------------------------------------------------------------
+Location: frontend/src/pages/SentinelDashboard.jsx
+Size: 24,203 bytes
+
+Features:
+- Real-time sentiment analysis display
+- Live message feed from social/grievance sources
+- Empathy heatmap visualization
+- Alert triggering interface
+- Aspect-based sentiment breakdowns
+- WebSocket connection for real-time updates
+- Filter by severity, language, aspect type
+
+Key Functions:
+- connectWebSocket(): Establishes WS connection to Sentinel
+- fetchMessages(): Gets processed messages from API
+- fetchHeatmap(): Gets geo-aggregated heatmap data
+- fetchMetrics(): Retrieves model health metrics
+- triggerNudge(): Sends nudge to beacon service
+
+API Connections:
+- Sentinel API: http://localhost:8001
+- Beacon API: http://localhost:8004
+
+------------------------------------------------------------------------------
+3.3 DRIVER CONSOLE (DriverConsole.jsx)
+------------------------------------------------------------------------------
+Location: frontend/src/pages/DriverConsole.jsx
+Size: 4,035 bytes
+
+Features:
+- Driver-facing dashboard
+- Current trip information
+- Nudge notifications display
+- Acknowledgment interface
+- Real-time updates
+
+------------------------------------------------------------------------------
+3.4 DRIVER CREDIT SCORE (DriverCreditScore.jsx)
+------------------------------------------------------------------------------
+Location: frontend/src/pages/DriverCreditScore.jsx
+Size: 21,313 bytes
+
+Features:
+- Comprehensive driver scorecard
+- 5-component score breakdown:
+  * Earnings Score
+  * Savings Score
+  * Behavior Score
+  * Reliability Score
+  * Accessibility Score
+- Score history timeline chart
+- Audit log of all score changes
+- Score simulation (preview changes)
+- Appeal submission interface
+- Real-time WebSocket updates
+- Leaderboard integration
+
+Key Functions:
+- fetchDriverData(): Get driver scorecard
+- fetchScoreHistory(): Get timeline data
+- fetchAuditLog(): Get score change history
+- submitAppeal(): Submit score appeal
+- connectWebSocket(): Real-time score updates
+
+------------------------------------------------------------------------------
+3.5 FLYWHEEL PAGE (FlywheelPage.jsx)
+------------------------------------------------------------------------------
+Location: frontend/src/pages/FlywheelPage.jsx
+Size: 18,447 bytes
+
+Features:
+- Interactive "Good Deed Flywheel" animation
+- 4-stage cycle visualization:
+  1. Good Deed (driver action)
+  2. QR Validation (passenger scan)
+  3. Score Update (automatic)
+  4. Reward (gamification)
+- QR code generation interface
+- QR scan simulation
+- Driver leaderboard
+- Recent validation feed
+
+Key Functions:
+- fetchLeaderboard(): Get ranked drivers
+- fetchRecentValidations(): Get QR scan history
+- generateQR(): Create new QR for vehicle/trip
+- simulateScan(): Test QR validation flow
+
+------------------------------------------------------------------------------
+3.6 LIVE FLEET MAP (LiveFleetMap.jsx)
+------------------------------------------------------------------------------
+Location: frontend/src/pages/LiveFleetMap.jsx
+Size: 15,209 bytes
+
+Features:
+- Real-time vehicle tracking on map
+- Leaflet.js interactive map
+- BMTC bus stops overlay
+- Route visualization
+- Vehicle status indicators
+- Speed/passenger count display
+- Alert hotspots
+- Toggle bus stop visibility
+
+Data Sources:
+- frontend/src/data/bmtcData.js: Mock BMTC stops and routes
+- Vehicle positions updated in real-time
+
+------------------------------------------------------------------------------
+3.7 IMPACT ANALYTICS (ImpactAnalytics.jsx)
+------------------------------------------------------------------------------
+Location: frontend/src/pages/ImpactAnalytics.jsx
+Size: 3,506 bytes
+
+Features:
+- Economic ROI dashboard
+- Friction cost calculations
+- Time savings metrics
+- Behavioral improvement tracking
+- Campaign effectiveness charts
+
+------------------------------------------------------------------------------
+3.8 ACCESSIBLE REVIEWS (AccessibleReviews.jsx)
+------------------------------------------------------------------------------
+Location: frontend/src/pages/AccessibleReviews.jsx
+Size: 17,011 bytes
+
+Features:
+- Accessibility-focused feedback display
+- Reviews filtered by accessibility aspects:
+  * Wheelchair ramp deployment
+  * Audio announcements
+  * Visual aids
+  * Staff assistance
+- Sentiment breakdown per aspect
+- Geographic distribution
+
+------------------------------------------------------------------------------
+3.9 LABELING UI (LabelingUI.jsx)
+------------------------------------------------------------------------------
+Location: frontend/src/pages/LabelingUI.jsx
+Size: 23,101 bytes
+
+Features:
+- Human-in-the-loop labeling interface
+- Active learning queue
+- Aspect editing (add/modify/delete)
+- Sentiment correction
+- Severity adjustment
+- Submit verified labels
+- Skip uncertain samples
+- Progress tracking
+
+Key Functions:
+- fetchSamples(): Get samples needing labeling
+- updateAspect(): Modify detected aspect
+- toggleDeleteAspect(): Mark aspect for deletion
+- addNewAspect(): Add missing aspect
+- submitLabel(): Submit corrections to training set
+- skipSample(): Skip current sample
+
+================================================================================
+4. FRONTEND CORE FILES
+================================================================================
+
+------------------------------------------------------------------------------
+4.1 App.jsx (Main Application)
+------------------------------------------------------------------------------
+Location: frontend/src/App.jsx
+
+Features:
+- React Router configuration
+- Protected route wrapper
+- Authentication check
+- Layout component integration
+
+Routes:
+/ ................... SentinelDashboard
+/login .............. LoginPage
+/maps/live .......... LiveFleetMap
+/console ............ DriverConsole
+/impact ............. ImpactAnalytics
+/flywheel ........... FlywheelPage
+/driver/credit ...... DriverCreditScore
+/reviews/accessible . AccessibleReviews
+/labeling ........... LabelingUI
+
+------------------------------------------------------------------------------
+4.2 Layout Component
+------------------------------------------------------------------------------
+Location: frontend/src/components/Layout.jsx
+
+Features:
+- Navigation sidebar
+- Header with user info
+- Logout functionality
+- Responsive design
+
+------------------------------------------------------------------------------
+4.3 Auth Context
+------------------------------------------------------------------------------
+Location: frontend/src/context/AuthContext.jsx
+
+Features:
+- Authentication state management
+- Token handling
+- User session
+
+------------------------------------------------------------------------------
+4.4 BMTC Data
+------------------------------------------------------------------------------
+Location: frontend/src/data/bmtcData.js
+
+Features:
+- Mock BMTC bus stops
+- Route definitions
+- Vehicle generation helper
+- Bangalore coordinates
+
+================================================================================
+5. BACKEND MICROSERVICES
+================================================================================
+
+------------------------------------------------------------------------------
+5.1 SENTINEL AI SERVICE (Port 8001)
+------------------------------------------------------------------------------
+Location: backend/sentinel-service/
+
+Main File: main.py
+Purpose: Multi-language aspect-based sentiment analysis engine
+
+Features:
+- XLM-RoBERTa multilingual encoder
+- Language-specific adapters (Hindi, Kannada, Tamil)
+- Code-mixed text support (Hinglish, Kanglish)
+- 11 aspect types detection (ramp, driver, announcement, etc.)
+- Sentiment polarity + intensity classification
+- Severity detection for safety-critical messages
+- Geo-temporal analytics with BMTC stop mapping
+- Real-time WebSocket alerts
+- Active learning pipeline
+- Kafka event streaming
+
+API Endpoints:
+POST   /sentinel/ingest ........ Ingest raw message
+GET    /sentinel/message/{id} .. Get processed analysis
+GET    /sentinel/heatmap ....... Get geo-aggregated heatmap
+GET    /sentinel/search ........ Search processed messages
+GET    /sentinel/metrics ....... Get model health metrics
+PUT    /sentinel/config/thresholds .. Update thresholds
+WS     /ws/sentinel/alerts ..... Real-time alert stream
+
+File Structure:
+backend/sentinel-service/
+├── main.py ..................... FastAPI entry point
+├── app/
+│   ├── config.py ............... Configuration settings
+│   ├── database.py ............. DB connection management
+│   ├── models/
+│   │   ├── schemas.py .......... Pydantic models
+│   │   └── xlm_roberta_model.py  ML model wrapper
+│   ├── routers/
+│   │   ├── sentinel.py ......... Main API routes
+│   │   ├── reviews.py .......... Review endpoints
+│   │   └── websocket.py ........ WebSocket routes
+│   └── services/
+│       ├── nlp_engine.py ....... NLP processing
+│       ├── kafka_service.py .... Kafka integration
+│       ├── geo_matching.py ..... GTFS/geo matching
+│       └── sentiment_analysis.py  Sentiment detection
+├── train/
+│   └── train_pipeline.py ....... Model training script
+├── data/
+│   └── labeled/ ................ Training data (JSONL)
+├── models/ ..................... Saved model weights
+└── tests/ ...................... Unit tests
+
+Decision Policy:
+- confidence >= 0.85 && severity == 'high' → Auto-alert (Kafka publish)
+- 0.6 <= confidence < 0.85 && severity in (medium, high) → Human-verify
+- confidence < 0.6 → No-action (store for training)
+
+Supported Languages:
+- en ........ English (Full)
+- hi ........ Hindi (Full)
+- kn ........ Kannada (Adapter)
+- ta ........ Tamil (Adapter)
+- hi+en ..... Hinglish (Full, code-mixed)
+- kn+en ..... Kanglish (Adapter, code-mixed)
+
+Aspect Types:
+- ramp_deployment ... Wheelchair ramp issues
+- driver_attitude ... Driver/conductor behavior
+- announcement ...... Audio/display announcements
+- crowding .......... Overcrowding issues
+- accessibility ..... General accessibility
+- safety ............ Safety concerns
+- punctuality ....... Timing/delays
+- cleanliness ....... Cleanliness issues
+- fare .............. Fare/ticketing issues
+- route ............. Route/stop issues
+- other ............. Miscellaneous
+
+------------------------------------------------------------------------------
+5.2 QR SERVICE (Port 8002)
+------------------------------------------------------------------------------
+Location: backend/qr-service/
+
+Main File: main.py (11,342 bytes)
+Purpose: QR code generation and validation for passenger feedback
+
+Features:
+- HMAC-signed QR code generation
+- Time-bound validity (expiration)
+- Passenger privacy (hashed IDs)
+- Validation with Kafka event publishing
+- Right-to-delete (GDPR compliance)
+
+API Endpoints:
+POST   /qr/generate ............ Generate signed QR
+POST   /qr/scan ................ Validate scanned QR
+GET    /qr/{qr_id} ............. Get QR details
+GET    /qr/validations ......... List recent validations
+DELETE /qr/validation/{id} ..... Delete validation (privacy)
+GET    /qr/catalog ............. List generated QRs
+
+Data Schemas:
+- QRGenerateRequest: vehicle_id, trip_id, driver_id, route_id, validity
+- QRScanRequest: qr_payload, passenger_hash, location, timestamp
+- QRScanResponse: validated, message, validation_id, driver_id
+- ValidationRecord: Full validation audit trail
+
+Flow:
+1. Admin generates QR for vehicle/trip
+2. QR displayed on bus
+3. Passenger scans QR
+4. Validation verified + published to Kafka
+5. Driver score updated
+
+------------------------------------------------------------------------------
+5.3 DRIVER SCORE SERVICE (Port 8003)
+------------------------------------------------------------------------------
+Location: backend/driver-score-service/
+
+Main File: main.py (17,254 bytes)
+Purpose: Driver empathy score computation and real-time updates
+
+Features:
+- 5-component weighted scoring:
+  * Earnings (0.15)
+  * Savings (0.15)
+  * Behavior (0.25)
+  * Reliability (0.20)
+  * Accessibility (0.25)
+- QR validation bonus calculation
+- Real-time WebSocket score updates
+- Score history tracking
+- Audit log for transparency
+- Score simulation (preview)
+- Appeal submission
+
+API Endpoints:
+GET    /driver/{id}/score ......... Get driver scorecard
+GET    /driver/{id}/history ....... Get score timeline
+GET    /driver/{id}/audit ......... Get audit log
+POST   /driver/{id}/simulate ...... Simulate score change
+POST   /driver/{id}/qr-validation . Process QR event
+POST   /driver/{id}/appeal ........ Submit appeal
+GET    /leaderboard ............... Get ranked drivers
+WS     /ws/scores ................. Real-time updates
+
+Score Formula:
+total_score = scale * Σ(weight[i] * normalized(component[i]))
+Where scale = 1000, max score = 1000
+
+Score Ranges:
+- 800-1000: Excellent (Green)
+- 600-799: Good (Blue)
+- 400-599: Average (Yellow)
+- 0-399: Needs Improvement (Red)
+
+------------------------------------------------------------------------------
+5.4 BEACON NUDGE SERVICE (Port 8004)
+------------------------------------------------------------------------------
+Location: backend/beacon-service/
+
+Main File: main.py (14,787 bytes)
+Purpose: V2X nudge delivery for driver coaching
+
+Features:
+- Real-time nudge generation
+- Sentinel alert integration
+- QR event correlation
+- HMI (Human-Machine Interface) constraints
+- Cooldown management
+- WebSocket broadcasting
+- Coaching tip templates
+
+API Endpoints:
+POST   /nudge/trigger ............ Manually trigger nudge
+POST   /nudge/sentinel-alert ..... Receive Sentinel alert
+POST   /nudge/qr-event ........... Receive QR event
+GET    /nudge/recent ............. Get recent nudges
+POST   /nudge/{id}/acknowledge ... Acknowledge nudge
+WS     /ws/nudges ................ Real-time nudge stream
+
+Nudge Types:
+- coaching ........... Gentle coaching tips
+- alert .............. Safety alerts
+- positive ........... Positive reinforcement
+- qr_positive ........ QR-triggered praise
+
+HMI Constraints:
+- Delivery cooldown: 60 seconds between nudges
+- Speed check (mock): No nudge at high speed
+- Driver acknowledgment required
+
+Nudge Templates:
+{
+  "driver_attitude": {
+    "coaching": "Remember: A warm greeting creates memorable journeys.",
+    "alert": "Driver attitude concern flagged."
+  },
+  "ramp_deployment": {
+    "coaching": "Deploy ramp proactively when you see passengers waiting.",
+    "alert": "Ramp not deployed - please assist passenger."
+  },
+  ...
+}
+
+------------------------------------------------------------------------------
+5.5 AUTH SERVICE
+------------------------------------------------------------------------------
+Location: backend/auth-service/
+
+Purpose: User authentication and authorization
+
+Features:
+- User registration/login
+- JWT token generation
+- Password hashing
+- Role-based access
+
+------------------------------------------------------------------------------
+5.6 FEEDBACK SERVICE
+------------------------------------------------------------------------------
+Location: backend/feedback-service/
+
+Main File: main.py
+Purpose: Passenger feedback collection
+
+Features:
+- Feedback submission API
+- Rating system
+- Comment processing
+- Feedback to Sentinel pipeline
+
+------------------------------------------------------------------------------
+5.7 FLYWHEEL SERVICE
+------------------------------------------------------------------------------
+Location: backend/flywheel-service/
+
+Purpose: Gamification and leaderboard management
+
+Features:
+- Badge/reward system
+- Leaderboard calculations
+- Achievement tracking
+- Rewards distribution
+
+------------------------------------------------------------------------------
+5.8 IMPACT SERVICE
+------------------------------------------------------------------------------
+Location: backend/impact-service/
+
+Purpose: Economic ROI and impact analytics
+
+Features:
+- Friction cost calculations
+- Time savings metrics
+- Behavioral impact measurement
+- Campaign ROI tracking
+
+------------------------------------------------------------------------------
+5.9 MAPS SERVICE
+------------------------------------------------------------------------------
+Location: backend/maps-service/
+
+Purpose: Geographic services and routing
+
+Features:
+- Stop/station lookup
+- Route planning
+- Distance calculations
+- GTFS data integration
+
+================================================================================
+6. DATA FILES & FORMATS
+================================================================================
+
+------------------------------------------------------------------------------
+6.1 Training Data (JSONL)
+------------------------------------------------------------------------------
+Location: backend/sentinel-service/data/labeled/sample_seed.jsonl
+
+Format (one JSON per line):
+{
+  "text": "Bus driver bahut rude tha, wheelchair ramp deploy nahi kiya",
+  "source": "grievance",
+  "vehicle_id": "KA-01-F-1234",
+  "route_id": "500A",
+  "language": "hi+en",
+  "aspects": [
+    {
+      "span": "bahut rude",
+      "type": "driver_attitude",
+      "sentiment": {"polarity": "negative", "intensity": "severe"}
+    }
+  ],
+  "severity": "high"
+}
+
+------------------------------------------------------------------------------
+6.2 GTFS Data
+------------------------------------------------------------------------------
+Location: backend/sentinel-service/data/bmtc-gtfs/
+
+Files:
+- stops.txt ........ Bus stop locations
+- routes.txt ....... Route definitions
+- trips.txt ........ Trip schedules
+- stop_times.txt ... Stop timing data
+
+------------------------------------------------------------------------------
+6.3 Model Outputs
+------------------------------------------------------------------------------
+Location: backend/sentinel-service/models/sentinel_v1/
+
+Files:
+- metrics.json ..... Training metrics
+- model weights .... PyTorch checkpoint
+
+================================================================================
+7. INFRASTRUCTURE FILES
+================================================================================
+
+------------------------------------------------------------------------------
+7.1 Docker Files
+------------------------------------------------------------------------------
+Locations:
+- backend/sentinel-service/Dockerfile
+- backend/auth-service/Dockerfile
+- backend/driver-score-service/Dockerfile
+- infrastructure/docker-compose.yml
+
+------------------------------------------------------------------------------
+7.2 Kubernetes
+------------------------------------------------------------------------------
+Location: infrastructure/sentinel-k8s.yaml
+
+Contains:
+- Deployment specs
+- Service definitions
+- ConfigMaps
+- Secrets
+
+------------------------------------------------------------------------------
+7.3 Startup Scripts
+------------------------------------------------------------------------------
+start-all.ps1 ......... One-click start all services (Windows)
+stop-all.ps1 .......... Stop all services
+run_project.ps1 ....... Alternative runner
+scripts/run_demo.sh ... Demo runner (Linux/Mac)
+
+================================================================================
+8. CONFIGURATION FILES
+================================================================================
+
+------------------------------------------------------------------------------
+8.1 Environment Variables
+------------------------------------------------------------------------------
+Location: backend/sentinel-service/.env.example
+
+Variables:
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/civicpulse
+REDIS_URL=redis://localhost:6379/0
+KAFKA_BOOTSTRAP_SERVERS=localhost:9092
+MODEL_PATH=./models/sentinel_v1
+USE_GPU=false
+BMTC_GTFS_PATH=./data/bmtc-gtfs
+GOOGLE_MAPS_API_KEY=your_key_here
+AWS_S3_BUCKET=your_bucket
+
+------------------------------------------------------------------------------
+8.2 OpenAPI Specification
+------------------------------------------------------------------------------
+Location: openapi.yaml (15,640 bytes)
+
+Contains:
+- Full API documentation
+- Schema definitions
+- Endpoint specs
+
+================================================================================
+9. HOW THE APPLICATION WORKS (FLOW)
+================================================================================
+
+FLOW 1: SENTIMENT ANALYSIS PIPELINE
+───────────────────────────────────
+1. Message ingested via POST /sentinel/ingest
+2. Kafka publishes to raw-messages topic
+3. NLP worker picks up message
+4. XLM-RoBERTa encodes text
+5. Language adapter applied (hi/kn/ta)
+6. Aspect extraction (BIO tagging)
+7. Sentiment classification
+8. Severity detection
+9. Geo-matching (BMTC stop lookup)
+10. Decision policy applied:
+    - High confidence + high severity → Auto-alert
+    - Medium confidence → Human verification queue
+    - Low confidence → Store for training
+
+FLOW 2: QR VALIDATION → SCORE UPDATE
+────────────────────────────────────
+1. Admin generates QR for bus/trip
+2. QR displayed on vehicle
+3. Passenger scans QR
+4. QR Service validates signature + expiry
+5. Validation published to Kafka
+6. Driver Score Service receives event
+7. Accessibility score updated (+2 points)
+8. Score broadcast via WebSocket
+9. Dashboard updates in real-time
+10. If paired with negative sentiment → Coaching nudge
+
+FLOW 3: NUDGE DELIVERY
+──────────────────────
+1. Sentinel publishes high-severity alert
+2. Beacon Service receives via Kafka/HTTP
+3. HMI constraints checked (cooldown, speed)
+4. Nudge template selected
+5. Nudge pushed via WebSocket
+6. Driver console displays nudge
+7. Driver acknowledges
+8. Acknowledgment logged
+
+FLOW 4: ACTIVE LEARNING
+───────────────────────
+1. Low-confidence messages queued
+2. Human labeler opens Labeling UI
+3. Aspects reviewed/corrected
+4. Severity adjusted
+5. Label submitted
+6. Training data updated
+7. Weekly model retraining triggered
+8. Model metrics improved
+
+================================================================================
+10. ACCESS POINTS
+================================================================================
+
+URL                         Description
+───────────────────────────────────────────────────────
+http://localhost:5173       Main App (Login here!)
+http://localhost:8001/docs  Sentinel AI Swagger UI
+http://localhost:8002/docs  QR Service Swagger UI
+http://localhost:8003/docs  Driver Score Swagger UI
+http://localhost:8004/docs  Beacon Nudge Swagger UI
+
+================================================================================
+11. QUICK START
+================================================================================
+
+Option 1: One-Command Start (Recommended)
+─────────────────────────────────────────
+cd c:\Users\Nikhil\Desktop\Apticv\CIVIC-PULSE
+.\start-all.ps1
+
+Option 2: Manual Start (5 Terminals)
+────────────────────────────────────
+Terminal 1 - Frontend:
+  cd frontend && npm run dev -- --port 5173
+
+Terminal 2 - Sentinel AI:
+  cd backend/sentinel-service && python main.py
+
+Terminal 3 - QR Service:
+  cd backend/qr-service && python main.py
+
+Terminal 4 - Driver Score:
+  cd backend/driver-score-service && python main.py
+
+Terminal 5 - Beacon Nudge:
+  cd backend/beacon-service && python main.py
+
+Login Credentials:
+  Username: admin
+  Password: admin
+
+================================================================================
+12. TESTING
+================================================================================
+
+Sentinel Service Tests:
+  cd backend/sentinel-service
+  pytest tests/ -v
+
+Telemetry Simulator:
+  cd backend/sentinel-service
+  python telemetry-simulator/simulator.py --mode continuous --rate 10
+
+Training Pipeline:
+  cd backend/sentinel-service
+  python train/train_pipeline.py --data ./data/labeled --epochs 3
+
+================================================================================
+13. FILE LISTING (ALL PROJECT FILES)
+================================================================================
+
+ROOT DIRECTORY
+├── README.md .................... Project overview
+├── README_QR.md ................. QR feature documentation
+├── STARTUP_GUIDE.md ............. Startup instructions
+├── openapi.yaml ................. OpenAPI 3.0 specification
+├── start-all.ps1 ................ Windows startup script
+├── stop-all.ps1 ................. Windows stop script
+├── run_project.ps1 .............. Alternative runner
+
+FRONTEND (frontend/)
+├── package.json ................. NPM dependencies
+├── vite.config.js ............... Vite configuration
+├── index.html ................... HTML entry point
+├── tailwind.config.js ........... TailwindCSS config
+└── src/
+    ├── main.jsx ................. React entry point
+    ├── App.jsx .................. Main router component
+    ├── index.css ................ Global styles
+    ├── components/
+    │   └── Layout.jsx ........... Page layout wrapper
+    ├── context/
+    │   └── AuthContext.jsx ...... Auth state management
+    ├── data/
+    │   └── bmtcData.js .......... Mock BMTC data
+    └── pages/
+        ├── LoginPage.jsx ........ Authentication
+        ├── SentinelDashboard.jsx  Main dashboard
+        ├── DriverConsole.jsx .... Driver view
+        ├── DriverCreditScore.jsx  Score management
+        ├── FlywheelPage.jsx ..... Gamification
+        ├── LiveFleetMap.jsx ..... Real-time map
+        ├── ImpactAnalytics.jsx .. ROI dashboard
+        ├── AccessibleReviews.jsx  Accessibility focus
+        └── LabelingUI.jsx ....... Human labeling
+
+BACKEND - SENTINEL SERVICE (backend/sentinel-service/)
+├── main.py ...................... FastAPI application
+├── Dockerfile ................... Docker build
+├── requirements.txt ............. Python dependencies
+├── pytest.ini ................... Test configuration
+├── README_SENTINEL.md ........... Service documentation
+├── .env.example ................. Environment template
+├── app/
+│   ├── __init__.py
+│   ├── config.py ................ Settings
+│   ├── database.py .............. DB connections
+│   ├── models/
+│   │   ├── schemas.py ........... Pydantic models
+│   │   └── xlm_roberta_model.py . ML model
+│   ├── routers/
+│   │   ├── sentinel.py .......... Core endpoints
+│   │   ├── reviews.py ........... Review endpoints
+│   │   └── websocket.py ......... WS endpoints
+│   └── services/
+│       ├── nlp_engine.py ........ NLP processing
+│       ├── kafka_service.py ..... Event streaming
+│       ├── geo_matching.py ...... GTFS matching
+│       └── sentiment_analysis.py  Sentiment engine
+├── train/
+│   └── train_pipeline.py ........ Model training
+├── telemetry-simulator/
+│   └── simulator.py ............. Test data generator
+├── tests/
+│   └── test_sentinel.py ......... Unit tests
+├── data/
+│   └── labeled/
+│       └── sample_seed.jsonl .... Training data
+└── models/
+    └── sentinel_v1/ ............. Saved models
+
+BACKEND - QR SERVICE (backend/qr-service/)
+├── main.py ...................... FastAPI + QR logic
+└── requirements.txt ............. Dependencies
+
+BACKEND - DRIVER SCORE SERVICE (backend/driver-score-service/)
+├── main.py ...................... FastAPI + scoring
+├── Dockerfile ................... Docker build
+└── requirements.txt ............. Dependencies
+
+BACKEND - BEACON SERVICE (backend/beacon-service/)
+├── main.py ...................... FastAPI + nudges
+├── requirements.txt ............. Dependencies
+└── app/
+    └── services/
+        └── nudge_engine.py ...... Nudge templates
+
+BACKEND - OTHER SERVICES
+├── auth-service/ ................ Authentication
+├── feedback-service/ ............ Feedback collection
+├── flywheel-service/ ............ Gamification
+├── impact-service/ .............. ROI analytics
+└── maps-service/ ................ Geographic services
+
+INFRASTRUCTURE (infrastructure/)
+├── docker-compose.yml ........... Docker orchestration
+└── sentinel-k8s.yaml ............ Kubernetes manifests
+
+DATA (data/)
+├── bmtc-gtfs/ ................... BMTC transit data
+└── ... .......................... Additional datasets
+
+NOTEBOOKS (notebooks/)
+└── analysis.ipynb ............... Data analysis notebooks
+
+SCRIPTS (scripts/)
+├── run_demo.sh .................. Demo runner
+└── seed_public_data.sh .......... Data seeder
+
+================================================================================
+                        END OF IMPLEMENTATION GUIDE
+================================================================================

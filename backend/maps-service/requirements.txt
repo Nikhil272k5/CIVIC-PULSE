@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+websockets
+aioredis
+kafka-python
+pydantic
+sqlalchemy
+psycopg2-binary
+googlemaps

@@ -1,0 +1,652 @@
+openapi: 3.0.3
+info:
+  title: Civic Pulse API
+  description: |
+    Complete API specification for the Civic Pulse platform including:
+    - Sentinel AI (NLP sentiment analysis)
+    - QR Validation (trip verification)
+    - Driver Score (empathy scoring)
+    - Beacon Nudge (driver coaching)
+  version: 2.0.0
+  contact:
+    name: Civic Pulse Team
+
+servers:
+  - url: http://localhost:8001
+    description: Sentinel AI Service
+  - url: http://localhost:8002
+    description: QR Service
+  - url: http://localhost:8003
+    description: Driver Score Service
+  - url: http://localhost:8004
+    description: Beacon Nudge Service
+
+tags:
+  - name: Sentinel
+    description: NLP-based sentiment analysis
+  - name: QR
+    description: QR code generation and validation
+  - name: Driver Score
+    description: Driver empathy score management
+  - name: Beacon
+    description: Nudge engine for driver coaching
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  
+  schemas:
+    # Sentinel Schemas
+    SentinelIngestRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          description: Raw message text
+        source:
+          type: string
+          enum: [twitter, sms, app, web, call_center]
+        vehicle_id:
+          type: string
+        route_id:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+        timestamp:
+          type: string
+          format: date-time
+
+    SentinelMessage:
+      type: object
+      properties:
+        message_id:
+          type: string
+        text:
+          type: string
+        language:
+          type: string
+        aspects:
+          type: array
+          items:
+            $ref: '#/components/schemas/Aspect'
+        severity:
+          type: object
+          properties:
+            level:
+              type: string
+              enum: [low, medium, high]
+            prob:
+              type: number
+        confidence:
+          type: number
+        explanation:
+          type: array
+          items:
+            type: object
+
+    Aspect:
+      type: object
+      properties:
+        aspect_id:
+          type: string
+        span:
+          type: string
+        aspect_type:
+          type: string
+          enum: [driver_attitude, ramp_deployment, announcement, crowding, safety, cleanliness]
+        sentiment:
+          type: object
+          properties:
+            polarity:
+              type: string
+              enum: [positive, neutral, negative]
+            intensity:
+              type: string
+              enum: [mild, moderate, severe]
+            prob:
+              type: number
+
+    HeatmapResponse:
+      type: object
+      properties:
+        points:
+          type: array
+          items:
+            type: object
+            properties:
+              lat:
+                type: number
+              lng:
+                type: number
+              intensity:
+                type: number
+              aspect:
+                type: string
+              sentiment_avg:
+                type: number
+        generated_at:
+          type: string
+          format: date-time
+
+    # QR Schemas
+    QRGenerateRequest:
+      type: object
+      required: [vehicle_id, trip_id]
+      properties:
+        vehicle_id:
+          type: string
+        trip_id:
+          type: string
+        driver_id:
+          type: string
+        route_id:
+          type: string
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+
+    QRGenerateResponse:
+      type: object
+      properties:
+        qr_id:
+          type: string
+        qr_payload:
+          type: string
+          description: Base64-encoded signed payload
+        url:
+          type: string
+          description: Scan URL
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+
+    QRScanRequest:
+      type: object
+      required: [qr_payload]
+      properties:
+        qr_payload:
+          type: string
+        passenger_hash:
+          type: string
+        location:
+          type: object
+          properties:
+            lat:
+              type: number
+            lng:
+              type: number
+        method:
+          type: string
+          enum: [onboard_qr, app, web]
+
+    QRScanResponse:
+      type: object
+      properties:
+        validated:
+          type: boolean
+        message:
+          type: string
+        validation_id:
+          type: string
+        driver_id:
+          type: string
+        vehicle_id:
+          type: string
+        trip_id:
+          type: string
+
+    # Driver Score Schemas
+    DriverScore:
+      type: object
+      properties:
+        driver_id:
+          type: string
+        total_score:
+          type: number
+        earnings_score:
+          type: number
+        savings_score:
+          type: number
+        behavior_score:
+          type: number
+        reliability_score:
+          type: number
+        accessibility_score:
+          type: number
+        qr_validations_count:
+          type: integer
+        positive_reviews_count:
+          type: integer
+        rank:
+          type: integer
+        monthly_target:
+          type: number
+        last_updated:
+          type: string
+          format: date-time
+
+    ScoreAuditEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        driver_id:
+          type: string
+        change_source:
+          type: string
+        previous_score:
+          type: number
+        new_score:
+          type: number
+        delta:
+          type: number
+        component_affected:
+          type: string
+        details:
+          type: object
+        created_at:
+          type: string
+          format: date-time
+
+    # Nudge Schemas
+    NudgeTriggerRequest:
+      type: object
+      required: [vehicle_id]
+      properties:
+        vehicle_id:
+          type: string
+        driver_id:
+          type: string
+        nudge_type:
+          type: string
+          enum: [coaching, positive, safety]
+        payload:
+          type: object
+        priority:
+          type: string
+          enum: [normal, high]
+
+    Nudge:
+      type: object
+      properties:
+        nudge_id:
+          type: string
+        vehicle_id:
+          type: string
+        driver_id:
+          type: string
+        nudge_type:
+          type: string
+        message:
+          type: string
+        coaching_tip:
+          type: string
+        status:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+paths:
+  # Sentinel Endpoints
+  /sentinel/ingest:
+    post:
+      tags: [Sentinel]
+      summary: Ingest raw message for analysis
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SentinelIngestRequest'
+      responses:
+        '200':
+          description: Message accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message_id:
+                    type: string
+                  status:
+                    type: string
+
+  /sentinel/message/{messageId}:
+    get:
+      tags: [Sentinel]
+      summary: Get processed message analysis
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Processed message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SentinelMessage'
+
+  /sentinel/heatmap:
+    get:
+      tags: [Sentinel]
+      summary: Get geo-aggregated sentiment heatmap
+      parameters:
+        - name: min_lat
+          in: query
+          schema:
+            type: number
+        - name: max_lat
+          in: query
+          schema:
+            type: number
+        - name: min_lng
+          in: query
+          schema:
+            type: number
+        - name: max_lng
+          in: query
+          schema:
+            type: number
+      responses:
+        '200':
+          description: Heatmap data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeatmapResponse'
+
+  /sentinel/metrics:
+    get:
+      tags: [Sentinel]
+      summary: Get model metrics and health
+      responses:
+        '200':
+          description: Metrics
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /sentinel/search:
+    get:
+      tags: [Sentinel]
+      summary: Search processed messages
+      parameters:
+        - name: severity
+          in: query
+          schema:
+            type: string
+        - name: aspect
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SentinelMessage'
+
+  # QR Endpoints
+  /admin/qr/generate:
+    post:
+      tags: [QR]
+      summary: Generate signed QR code for vehicle/trip
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QRGenerateRequest'
+      responses:
+        '200':
+          description: QR generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QRGenerateResponse'
+
+  /qr/scan:
+    post:
+      tags: [QR]
+      summary: Validate scanned QR payload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QRScanRequest'
+      responses:
+        '200':
+          description: Scan result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QRScanResponse'
+
+  /qr/validations:
+    get:
+      tags: [QR]
+      summary: Get recent QR validations
+      parameters:
+        - name: vehicle_id
+          in: query
+          schema:
+            type: string
+        - name: driver_id
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Validations list
+          content:
+            application/json:
+              schema:
+                type: object
+
+  # Driver Score Endpoints
+  /driver-score/{driverId}:
+    get:
+      tags: [Driver Score]
+      summary: Get driver scorecard
+      parameters:
+        - name: driverId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Driver score
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverScore'
+
+  /driver-score/{driverId}/history:
+    get:
+      tags: [Driver Score]
+      summary: Get score history for timeseries
+      parameters:
+        - name: driverId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 30
+      responses:
+        '200':
+          description: Score history
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /driver-score/{driverId}/audit:
+    get:
+      tags: [Driver Score]
+      summary: Get score audit log
+      parameters:
+        - name: driverId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Audit entries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ScoreAuditEntry'
+
+  /driver-score/{driverId}/simulate:
+    post:
+      tags: [Driver Score]
+      summary: Simulate score changes
+      parameters:
+        - name: driverId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                deltas:
+                  type: object
+      responses:
+        '200':
+          description: Simulated result
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /leaderboard:
+    get:
+      tags: [Driver Score]
+      summary: Get driver leaderboard
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+      responses:
+        '200':
+          description: Leaderboard
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /impact/driver/{driverId}:
+    get:
+      tags: [Driver Score]
+      summary: Get driver impact metrics
+      parameters:
+        - name: driverId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Impact metrics
+          content:
+            application/json:
+              schema:
+                type: object
+
+  # Beacon Endpoints
+  /beacon/trigger:
+    post:
+      tags: [Beacon]
+      summary: Trigger manual nudge
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NudgeTriggerRequest'
+      responses:
+        '200':
+          description: Nudge triggered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Nudge'
+
+  /nudges:
+    get:
+      tags: [Beacon]
+      summary: Get recent nudges
+      parameters:
+        - name: vehicle_id
+          in: query
+          schema:
+            type: string
+        - name: driver_id
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Nudges list
+          content:
+            application/json:
+              schema:
+                type: object

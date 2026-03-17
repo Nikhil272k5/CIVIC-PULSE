@@ -1,0 +1,11 @@
+{
+  "version": "20251212_130305",
+  "metrics": {
+    "aspect_f1": 0.7932794929192768,
+    "sentiment_f1": 0.7960034470701677,
+    "severity_precision": 0.8463287980740424,
+    "calibration_temperature": 1.1
+  },
+  "trained_at": "2025-12-12T13:03:05.172424",
+  "model_name": "xlm-roberta-base"
+}

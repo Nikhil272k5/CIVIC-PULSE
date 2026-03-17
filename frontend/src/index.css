@@ -1,0 +1,22 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap');
+@import url('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-dark-bg text-gray-100 font-sans antialiased;
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-dark-card/70 backdrop-blur-md border border-white/10 shadow-xl rounded-xl;
+  }
+
+  .btn-primary {
+    @apply bg-civil-500 hover:bg-civil-400 text-white font-medium px-4 py-2 rounded-lg transition-all active:scale-95;
+  }
+}

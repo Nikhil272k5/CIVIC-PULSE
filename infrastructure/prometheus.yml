@@ -1,0 +1,54 @@
+# Prometheus Configuration for CIVIC PULSE
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'sentinel-service'
+    static_configs:
+      - targets: ['sentinel-service:8001']
+    metrics_path: /metrics
+
+  - job_name: 'qr-service'
+    static_configs:
+      - targets: ['qr-service:8002']
+    metrics_path: /metrics
+
+  - job_name: 'driver-score-service'
+    static_configs:
+      - targets: ['driver-score-service:8003']
+    metrics_path: /metrics
+
+  - job_name: 'beacon-service'
+    static_configs:
+      - targets: ['beacon-service:8004']
+    metrics_path: /metrics
+
+  - job_name: 'telemetry-service'
+    static_configs:
+      - targets: ['telemetry-service:8010']
+    metrics_path: /metrics
+
+  - job_name: 'digital-twin-service'
+    static_configs:
+      - targets: ['digital-twin-service:8011']
+    metrics_path: /metrics
+
+  - job_name: 'prediction-service'
+    static_configs:
+      - targets: ['prediction-service:8012']
+    metrics_path: /metrics
+
+  - job_name: 'v2x-service'
+    static_configs:
+      - targets: ['v2x-service:8013']
+    metrics_path: /metrics
+
+  - job_name: 'copilot-service'
+    static_configs:
+      - targets: ['copilot-service:8014']
+    metrics_path: /metrics

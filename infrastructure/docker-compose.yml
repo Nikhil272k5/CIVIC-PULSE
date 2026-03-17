@@ -1,0 +1,326 @@
+version: '3.8'
+
+services:
+  # ============================================
+  # Core Infrastructure
+  # ============================================
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: civic_pulse_db
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: civic_pulse
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - civic_net
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U admin -d civic_pulse" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: civic_pulse_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - civic_net
+    command: redis-server --appendonly yes
+
+  # ============================================
+  # Kafka + Zookeeper (Event Streaming)
+  # ============================================
+
+  zookeeper:
+    image: bitnami/zookeeper:latest
+    container_name: civic_pulse_zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      - ALLOW_ANONYMOUS_LOGIN=yes
+    networks:
+      - civic_net
+    volumes:
+      - zookeeper_data:/bitnami/zookeeper
+
+  kafka:
+    image: bitnami/kafka:latest
+    container_name: civic_pulse_kafka
+    ports:
+      - "9092:9092"
+      - "9093:9093"
+    environment:
+      - KAFKA_CFG_ZOOKEEPER_CONNECT=zookeeper:2181
+      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,EXTERNAL://:9093
+      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092,EXTERNAL://localhost:9093
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=true
+      - KAFKA_CFG_NUM_PARTITIONS=3
+      - KAFKA_CFG_DEFAULT_REPLICATION_FACTOR=1
+      - ALLOW_PLAINTEXT_LISTENER=yes
+    networks:
+      - civic_net
+    depends_on:
+      - zookeeper
+    volumes:
+      - kafka_data:/bitnami/kafka
+
+  # Redpanda Console for Kafka monitoring
+  redpanda-console:
+    image: redpandadata/console:latest
+    container_name: civic_pulse_kafka_ui
+    ports:
+      - "8080:8080"
+    environment:
+      - KAFKA_BROKERS=kafka:9092
+    networks:
+      - civic_net
+    depends_on:
+      - kafka
+
+  # ============================================
+  # MQTT Broker (Telemetry)
+  # ============================================
+
+  mosquitto:
+    image: eclipse-mosquitto:latest
+    container_name: civic_pulse_mqtt
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf
+    networks:
+      - civic_net
+
+  # ============================================
+  # Monitoring Stack
+  # ============================================
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: civic_pulse_prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    networks:
+      - civic_net
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: civic_pulse_grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    networks:
+      - civic_net
+    depends_on:
+      - prometheus
+
+  # ============================================
+  # Backend Services
+  # ============================================
+
+  sentinel-service:
+    build: ../backend/sentinel-service
+    container_name: civic_sentinel
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=postgresql://admin:password@postgres:5432/civic_pulse
+      - REDIS_URL=redis://redis:6379/0
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    networks:
+      - civic_net
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+
+  qr-service:
+    build: ../backend/qr-service
+    container_name: civic_qr
+    ports:
+      - "8002:8002"
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - REDIS_URL=redis://redis:6379/0
+    networks:
+      - civic_net
+    depends_on:
+      - kafka
+      - redis
+
+  driver-score-service:
+    build: ../backend/driver-score-service
+    container_name: civic_driver_score
+    ports:
+      - "8003:8003"
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - REDIS_URL=redis://redis:6379/0
+      - DATABASE_URL=postgresql://admin:password@postgres:5432/civic_pulse
+    networks:
+      - civic_net
+    depends_on:
+      - kafka
+      - redis
+      - postgres
+
+  beacon-service:
+    build: ../backend/beacon-service
+    container_name: civic_beacon
+    ports:
+      - "8004:8004"
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - REDIS_URL=redis://redis:6379/0
+    networks:
+      - civic_net
+    depends_on:
+      - kafka
+      - redis
+
+  auth-service:
+    build: ../backend/auth-service
+    container_name: civic_auth
+    ports:
+      - "8005:8005"
+    environment:
+      - DATABASE_URL=postgresql://admin:password@postgres:5432/civic_pulse
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=changeme_in_prod
+    networks:
+      - civic_net
+    depends_on:
+      - postgres
+      - redis
+
+  impact-service:
+    build: ../backend/impact-service
+    container_name: civic_impact
+    ports:
+      - "8006:8006"
+    environment:
+      - DATABASE_URL=postgresql://admin:password@postgres:5432/civic_pulse
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    networks:
+      - civic_net
+    depends_on:
+      - postgres
+      - kafka
+
+  telemetry-service:
+    build: ../backend/telemetry-service
+    container_name: civic_telemetry
+    ports:
+      - "8010:8010"
+    environment:
+      - MQTT_BROKER=mosquitto
+      - MQTT_PORT=1883
+      - REDIS_URL=redis://redis:6379/0
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+    networks:
+      - civic_net
+    depends_on:
+      - mosquitto
+      - redis
+      - kafka
+
+  digital-twin-service:
+    build: ../backend/digital-twin-service
+    container_name: civic_digital_twin
+    ports:
+      - "8011:8011"
+    environment:
+      - DATABASE_URL=postgresql://admin:password@postgres:5432/civic_pulse
+      - REDIS_URL=redis://redis:6379/0
+    networks:
+      - civic_net
+    depends_on:
+      - postgres
+      - redis
+
+  prediction-service:
+    build: ../backend/prediction-service
+    container_name: civic_prediction
+    ports:
+      - "8012:8012"
+    environment:
+      - DATABASE_URL=postgresql://admin:password@postgres:5432/civic_pulse
+      - REDIS_URL=redis://redis:6379/0
+    networks:
+      - civic_net
+    depends_on:
+      - postgres
+      - redis
+
+  v2x-service:
+    build: ../backend/v2x-service
+    container_name: civic_v2x
+    ports:
+      - "8013:8013"
+    environment:
+      - MQTT_BROKER=mosquitto
+      - MQTT_PORT=1883
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - REDIS_URL=redis://redis:6379/0
+    networks:
+      - civic_net
+    depends_on:
+      - mosquitto
+      - kafka
+      - redis
+
+  copilot-service:
+    build: ../backend/copilot-service
+    container_name: civic_copilot
+    ports:
+      - "8014:8014"
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    networks:
+      - civic_net
+    depends_on:
+      - redis
+
+# ============================================
+# Volumes
+# ============================================
+
+volumes:
+  postgres_data:
+  redis_data:
+  zookeeper_data:
+  kafka_data:
+  mosquitto_data:
+  mosquitto_log:
+  prometheus_data:
+  grafana_data:
+
+    # ============================================
+    # Networks
+    # ============================================
+
+networks:
+  civic_net:
+    driver: bridge
